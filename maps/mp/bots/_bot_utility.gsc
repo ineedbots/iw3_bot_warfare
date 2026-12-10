@@ -186,7 +186,8 @@ BotBuiltinWriteLine( fh, contents )
 */
 is_host()
 {
-	return ( isdefined( self.pers[ "bot_host" ] ) && self.pers[ "bot_host" ] );
+	reduce_a_copy = self.pers[ "bot_host" ]; // t4 and all of iw copies arrays off of ent fields, even into temporaries
+	return ( isdefined( reduce_a_copy ) && reduce_a_copy );
 }
 
 /*
@@ -1145,7 +1146,7 @@ bot_wait_for_host()
 	
 	for ( i = getdvarfloat( "bots_main_waitForHostTime" ); i > 0; i -= 0.05 )
 	{
-		if ( isdefined( host.pers[ "team" ] ) )
+		if ( isdefined( host.team ) )
 		{
 			break;
 		}
@@ -1153,14 +1154,14 @@ bot_wait_for_host()
 		wait 0.05;
 	}
 	
-	if ( !isdefined( host.pers[ "team" ] ) )
+	if ( !isdefined( host.team ) )
 	{
 		return;
 	}
 	
 	for ( i = getdvarfloat( "bots_main_waitForHostTime" ); i > 0; i -= 0.05 )
 	{
-		if ( host.pers[ "team" ] == "allies" || host.pers[ "team" ] == "axis" )
+		if ( host.team == "allies" || host.team == "axis" )
 		{
 			break;
 		}
@@ -2139,12 +2140,12 @@ getBotToKick()
 			continue;
 		}
 		
-		if ( !isdefined( bot.pers ) || !isdefined( bot.pers[ "bots" ] ) || !isdefined( bot.pers[ "bots" ][ "skill" ] ) || !isdefined( bot.pers[ "bots" ][ "skill" ][ "base" ] ) )
+		if ( !isdefined( bot.bot_pers ) || !isdefined( bot.bot_pers.skill ) || !isdefined( bot.bot_pers.skill.base ) )
 		{
 			continue;
 		}
 		
-		if ( isdefined( tokick ) && bot.pers[ "bots" ][ "skill" ][ "base" ] > tokick.pers[ "bots" ][ "skill" ][ "base" ] )
+		if ( isdefined( tokick ) && bot.bot_pers.skill.base > tokick.bot_pers.skill.base )
 		{
 			continue;
 		}
@@ -2167,12 +2168,12 @@ getBotToKick()
 			continue;
 		}
 		
-		if ( !isdefined( bot.pers ) || !isdefined( bot.pers[ "bots" ] ) || !isdefined( bot.pers[ "bots" ][ "skill" ] ) || !isdefined( bot.pers[ "bots" ][ "skill" ][ "base" ] ) )
+		if ( !isdefined( bot.bot_pers ) || !isdefined( bot.bot_pers.skill ) || !isdefined( bot.bot_pers.skill.base ) )
 		{
 			continue;
 		}
 		
-		if ( isdefined( tokick ) && bot.pers[ "bots" ][ "skill" ][ "base" ] > tokick.pers[ "bots" ][ "skill" ][ "base" ] )
+		if ( isdefined( tokick ) && bot.bot_pers.skill.base > tokick.bot_pers.skill.base )
 		{
 			continue;
 		}
@@ -2714,14 +2715,14 @@ GetNearestWaypointWithSight( pos )
 	
 	for ( i = level.waypoints.size - 1; i >= 0; i-- )
 	{
-		if ( !bullettracepassed( pos + ( 0, 0, 15 ), level.waypoints[ i ].origin + ( 0, 0, 15 ), false, undefined ) )
+		curdis = distancesquared( level.waypoints[ i ].origin, pos );
+		
+		if ( curdis > dist )
 		{
 			continue;
 		}
 		
-		curdis = distancesquared( level.waypoints[ i ].origin, pos );
-		
-		if ( curdis > dist )
+		if ( !bullettracepassed( pos + ( 0, 0, 15 ), level.waypoints[ i ].origin + ( 0, 0, 15 ), false, undefined ) )
 		{
 			continue;
 		}

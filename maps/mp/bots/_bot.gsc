@@ -44,6 +44,14 @@ init()
 		setdvar( "bots_main_waitForHostTime", 10.0 ); // how long to wait to wait for the host player
 	}
 	
+	if ( getdvar( "bots_main_awareness_quality" ) == "" )
+	{
+		setdvar( "bots_main_awareness_quality", 0 );
+	}
+	
+	updateTargetUpdateInterval();
+	thread target_burst_limit();
+	
 	if ( getdvar( "bots_main_kickBotsAtEnd" ) == "" )
 	{
 		setdvar( "bots_main_kickBotsAtEnd", false ); // kicks the bots at game end
@@ -523,7 +531,7 @@ connected()
 	level.bots[ level.bots.size ] = self;
 	self thread onDisconnect();
 	self thread watchBotDebugEvent();
-
+	
 	waittillframeend; // wait for waittills to process
 	level notify( "bot_connected", self );
 }
@@ -649,48 +657,48 @@ diffBots_loop()
 		{
 			player = level.players[ i ];
 			
-			if ( !isdefined( player.pers[ "team" ] ) )
+			if ( !isdefined( player.team ) )
 			{
 				continue;
 			}
 			
-			if ( !player is_bot() )
+			if ( !player is_bot() || !isdefined( player.bot_pers ) )
 			{
 				continue;
 			}
 			
-			if ( player.pers[ "team" ] == "axis" )
+			if ( player.team == "axis" )
 			{
 				if ( axis_hard < var_axis_hard )
 				{
 					axis_hard++;
-					player.pers[ "bots" ][ "skill" ][ "base" ] = 7;
+					player.bot_pers.skill.base = 7;
 				}
 				else if ( axis_med < var_axis_med )
 				{
 					axis_med++;
-					player.pers[ "bots" ][ "skill" ][ "base" ] = 4;
+					player.bot_pers.skill.base = 4;
 				}
 				else
 				{
-					player.pers[ "bots" ][ "skill" ][ "base" ] = 1;
+					player.bot_pers.skill.base = 1;
 				}
 			}
-			else if ( player.pers[ "team" ] == "allies" )
+			else if ( player.team == "allies" )
 			{
 				if ( allies_hard < var_allies_hard )
 				{
 					allies_hard++;
-					player.pers[ "bots" ][ "skill" ][ "base" ] = 7;
+					player.bot_pers.skill.base = 7;
 				}
 				else if ( allies_med < var_allies_med )
 				{
 					allies_med++;
-					player.pers[ "bots" ][ "skill" ][ "base" ] = 4;
+					player.bot_pers.skill.base = 4;
 				}
 				else
 				{
-					player.pers[ "bots" ][ "skill" ][ "base" ] = 1;
+					player.bot_pers.skill.base = 1;
 				}
 			}
 		}
@@ -708,7 +716,7 @@ diffBots_loop()
 				continue;
 			}
 			
-			player.pers[ "bots" ][ "skill" ][ "base" ] = var_skill;
+			player.bot_pers.skill.base = var_skill;
 		}
 	}
 	
@@ -725,7 +733,7 @@ diffBots_loop()
 			continue;
 		}
 		
-		player.pers[ "bots" ][ "skill" ][ "base" ] = int( clamp( player.pers[ "bots" ][ "skill" ][ "base" ], min_diff, max_diff ) );
+		player.bot_pers.skill.base = int( clamp( player.bot_pers.skill.base, min_diff, max_diff ) );
 	}
 }
 
@@ -761,29 +769,29 @@ teamBots_loop()
 	{
 		player = level.players[ i ];
 		
-		if ( !isdefined( player.pers[ "team" ] ) )
+		if ( !isdefined( player.team ) )
 		{
 			continue;
 		}
 		
 		if ( player is_bot() )
 		{
-			if ( player.pers[ "team" ] == "allies" )
+			if ( player.team == "allies" )
 			{
 				alliesbots++;
 			}
-			else if ( player.pers[ "team" ] == "axis" )
+			else if ( player.team == "axis" )
 			{
 				axisbots++;
 			}
 		}
 		else
 		{
-			if ( player.pers[ "team" ] == "allies" )
+			if ( player.team == "allies" )
 			{
 				alliesplayers++;
 			}
-			else if ( player.pers[ "team" ] == "axis" )
+			else if ( player.team == "axis" )
 			{
 				axisplayers++;
 			}
@@ -824,7 +832,7 @@ teamBots_loop()
 				{
 					player = level.players[ i ];
 					
-					if ( !isdefined( player.pers[ "team" ] ) )
+					if ( !isdefined( player.team ) )
 					{
 						continue;
 					}
@@ -834,7 +842,7 @@ teamBots_loop()
 						continue;
 					}
 					
-					if ( player.pers[ "team" ] == toTeam )
+					if ( player.team == toTeam )
 					{
 						continue;
 					}
@@ -865,7 +873,7 @@ teamBots_loop()
 		{
 			player = level.players[ i ];
 			
-			if ( !isdefined( player.pers[ "team" ] ) )
+			if ( !isdefined( player.team ) )
 			{
 				continue;
 			}
@@ -875,7 +883,7 @@ teamBots_loop()
 				continue;
 			}
 			
-			if ( player.pers[ "team" ] == "axis" )
+			if ( player.team == "axis" )
 			{
 				if ( axis > teamAmount )
 				{
@@ -890,7 +898,7 @@ teamBots_loop()
 					player thread [[ level.axis ]]();
 					break;
 				}
-				else if ( player.pers[ "team" ] != "allies" )
+				else if ( player.team != "allies" )
 				{
 					player thread [[ level.allies ]]();
 					break;
@@ -961,7 +969,7 @@ addBots_loop()
 		{
 			bots++;
 		}
-		else if ( !isdefined( player.pers[ "team" ] ) || ( player.pers[ "team" ] != "axis" && player.pers[ "team" ] != "allies" ) )
+		else if ( !isdefined( player.team ) || ( player.team != "axis" && player.team != "allies" ) )
 		{
 			spec++;
 		}
@@ -969,11 +977,11 @@ addBots_loop()
 		{
 			players++;
 			
-			if ( player.pers[ "team" ] == "axis" )
+			if ( player.team == "axis" )
 			{
 				axisplayers++;
 			}
-			else if ( player.pers[ "team" ] == "allies" )
+			else if ( player.team == "allies" )
 			{
 				alliesplayers++;
 			}
@@ -1331,5 +1339,82 @@ monitor_player_turret( player )
 	while ( isdefined( player ) && !player usebuttonpressed() )
 	{
 		wait 0.05;
+	}
+}
+
+
+target_burst_limit()
+{
+	level.bots_target_burst_count = 0;
+	
+	level.bots_target_burst_queue = spawnstruct();
+	level.bots_target_burst_queue.head = undefined;
+	level.bots_target_burst_queue.tail = undefined;
+	
+	for ( ;; )
+	{
+		wait level.bots_target_burst_update_interval;
+		
+		level.bots_target_burst_count = 0;
+		count = 0;
+		
+		while ( isdefined( level.bots_target_burst_queue.head ) )
+		{
+			old = level.bots_target_burst_queue.head;
+			level.bots_target_burst_queue.head = old.next;
+			
+			if ( !isdefined( level.bots_target_burst_queue.head ) )
+			{
+				level.bots_target_burst_queue.tail = undefined;
+			}
+
+			if ( isdefined( old.player ) )
+			{
+				old.player notify( "target_burst_limit" );
+			}
+
+			count++;
+
+			if ( count >= level.bots_target_burst_limit )
+			{
+				break;
+			}
+		}
+	}
+}
+
+updateTargetUpdateInterval()
+{
+	quality = getdvarint( "bots_main_awareness_quality" );
+	
+	if ( quality == 0 )
+	{
+		level.bots_target_update_interval = 0.05;
+		level.bots_target_burst_limit = 18;
+		level.bots_target_burst_update_interval = 0.05;
+	}
+	else if ( quality == 1 )
+	{
+		level.bots_target_update_interval = 0.1;
+		level.bots_target_burst_limit = 12;
+		level.bots_target_burst_update_interval = 0.05;
+	}
+	else if ( quality == 2 )
+	{
+		level.bots_target_update_interval = 0.2;
+		level.bots_target_burst_limit = 6;
+		level.bots_target_burst_update_interval = 0.05;
+	}
+	else if ( quality == 3 )
+	{
+		level.bots_target_update_interval = 0.4;
+		level.bots_target_burst_limit = 3;
+		level.bots_target_burst_update_interval = 0.05;
+	}
+	else
+	{
+		level.bots_target_update_interval = 0.8;
+		level.bots_target_burst_limit = 1;
+		level.bots_target_burst_update_interval = 0.1;
 	}
 }

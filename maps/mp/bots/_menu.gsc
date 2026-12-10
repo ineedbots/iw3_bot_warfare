@@ -1061,6 +1061,11 @@ addOptions()
 	}
 	
 	self AddMenu( "set1", 11, "Bots can ads: " + _temp, ::bot_func, "ads", _tempDvar );
+	
+	_tempDvar = getdvarint( "bots_main_awareness_quality" );
+	_temp = awarenessQualityText( _tempDvar );
+	
+	self AddMenu( "set1", 12, "Bot awareness quality: " + _temp, ::bot_func, "awareness", _tempDvar );
 }
 
 bot_func( a, b )
@@ -1125,6 +1130,20 @@ bot_func( a, b )
 		case "ads":
 			setdvar( "bots_play_ads", !b );
 			self iprintln( "Bots ads: " + !b );
+			break;
+			
+		case "awareness":
+			quality = b + 1;
+			
+			if ( quality > 4 )
+			{
+				quality = 0;
+			}
+			
+			setdvar( "bots_main_awareness_quality", quality );
+			maps\mp\bots\_bot::updateTargetUpdateInterval();
+			self iprintln( "Bot awareness quality: " + awarenessQualityText( quality ) );
+			
 			break;
 	}
 }
@@ -1365,5 +1384,27 @@ man_bots( a, b )
 			setdvar( "bots_manage_fill_spec", !b );
 			self iprintln( "Count players on spectator for bots_fill: " + !b );
 			break;
+	}
+}
+
+
+awarenessQualityText( quality )
+{
+	switch ( quality )
+	{
+		case 0:
+			return "Highest (50ms)";
+			
+		case 1:
+			return "High (100ms)";
+			
+		case 2:
+			return "Medium (200ms)";
+			
+		case 3:
+			return "Low (400ms)";
+			
+		default:
+			return "Lowest (800ms)";
 	}
 }
