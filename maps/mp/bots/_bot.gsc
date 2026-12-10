@@ -1342,7 +1342,9 @@ monitor_player_turret( player )
 	}
 }
 
-
+/*
+	Monitors the target burst limit for bots. This is used to make bots more or less aware of their surroundings.
+*/
 target_burst_limit()
 {
 	level.bots_target_burst_count = 0;
@@ -1383,6 +1385,9 @@ target_burst_limit()
 	}
 }
 
+/*
+	Updates the target update interval for bots. This is used to make bots more or less aware of their surroundings.
+*/
 updateTargetUpdateInterval()
 {
 	quality = getdvarint( "bots_main_awareness_quality" );
