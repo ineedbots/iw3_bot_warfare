@@ -922,7 +922,9 @@ bot_chat_streak( streakCount )
 	
 	if ( streakCount == 7 )
 	{
-		if ( isdefined( self.pers[ "hardPointItem" ] ) && self.pers[ "hardPointItem" ] == "helicopter_mp" )
+		killstreak = self.pers[ "hardPointItem" ];
+
+		if ( isdefined( killstreak ) && killstreak == "helicopter_mp" )
 		{
 			switch ( randomint( 1 ) )
 			{
