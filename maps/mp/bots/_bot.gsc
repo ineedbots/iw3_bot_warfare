@@ -1364,6 +1364,7 @@ target_burst_limit()
 		{
 			old = level.bots_target_burst_queue.head;
 			level.bots_target_burst_queue.head = old.next;
+			old.next = undefined; // unlink it, so a bot still holding this node does not keep the rest of the queue alive
 			
 			if ( !isdefined( level.bots_target_burst_queue.head ) )
 			{
