@@ -1138,6 +1138,61 @@ targetObjUpdateNoTrace( obj, deltaTime )
 }
 
 /*
+	Returns true if myEye can see the head or either ankle of self, checked in that order.
+	Every bot scans every enemy, so each player's bone positions are looked up once and kept until
+	the frame ends or the player's origin or angles change, the only inputs gettagorigin reads that
+	can change within a frame.
+*/
+canSeeBones( myEye, theTime )
+{
+	myOrigin = self.origin;
+	myAngles = self.angles;
+	
+	if ( !isdefined( self.bot_tag_time ) || self.bot_tag_time != theTime || self.bot_tag_origin != myOrigin || self.bot_tag_angles != myAngles )
+	{
+		self.bot_tag_time = theTime;
+		self.bot_tag_origin = myOrigin;
+		self.bot_tag_angles = myAngles;
+		self.bot_tag_head = self gettagorigin( "j_head" );
+		self.bot_tag_ankles = false;
+	}
+	
+	if ( checkTraceForBoneLoc( myEye, self.bot_tag_head ) )
+	{
+		return true;
+	}
+	
+	if ( !self.bot_tag_ankles )
+	{
+		self.bot_tag_ankles = true;
+		self.bot_tag_ankle_le = self gettagorigin( "j_ankle_le" );
+		self.bot_tag_ankle_ri = self gettagorigin( "j_ankle_ri" );
+	}
+	
+	return ( checkTraceForBoneLoc( myEye, self.bot_tag_ankle_le ) || checkTraceForBoneLoc( myEye, self.bot_tag_ankle_ri ) );
+}
+
+/*
+	Returns true if myEye can see boneLoc
+*/
+checkTraceForBoneLoc( myEye, boneLoc )
+{
+	if ( !isdefined( boneLoc ) )
+	{
+		return false;
+	}
+	
+	if ( !sighttracepassed( myEye, boneLoc, false, undefined ) )
+	{
+		return false;
+	}
+	
+	trace = bullettrace( myEye, boneLoc, false, undefined );
+	
+	return ( trace[ "fraction" ] >= 1.0 || trace[ "surfacetype" ] == "glass" );
+}
+
+/*
 	Returns true if myEye can see the bone of self
 */
 checkTraceForBone( myEye, bone )
@@ -1280,9 +1335,7 @@ target_loop( obj_info )
 				( isObjDef && obj.trace_time ) )
 				&& ( !level.bots_smokelist.count || SmokeTrace( myEye, player.origin, level.smokeradius ) ||
 					daDist < level.bots_maxknifedistance * 4 )
-				&& ( player checkTraceForBone( myEye, "j_head" ) ||
-					player checkTraceForBone( myEye, "j_ankle_le" ) ||
-					player checkTraceForBone( myEye, "j_ankle_ri" ) ) );
+				&& player canSeeBones( myEye, theTime ) );
 						
 			if ( isdefined( self.bot.target_this_frame ) && self.bot.target_this_frame == player )
 			{
