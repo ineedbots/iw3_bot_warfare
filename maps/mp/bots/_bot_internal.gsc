@@ -1177,6 +1177,8 @@ target_loop( obj_info )
 	hasTarget = isdefined( self.bot.target );
 	adsAmount = self playerads();
 	adsFovFact = self.bot_pers.skill.ads_fov_multi;
+	myOrigin = self.origin;
+	myForward = anglestoforward( myAngles ); // the same for every player this scan
 	
 	// reduce fov if ads'ing
 	if ( adsAmount > 0 )
@@ -1247,34 +1249,36 @@ target_loop( obj_info )
 		{
 			player = level.players[ i ];
 			
-			if ( !player IsPlayerModelOK() )
+			if ( !isdefined( player.bot_model_fix ) || player == self ) // IsPlayerModelOK(), without the call
 			{
 				continue;
 			}
 			
-			if ( player == self )
-			{
-				continue;
-			}
-			
-			key = player getentitynumber() + "";
-			obj = self.bot.targets[ key ];
-			daDist = distancesquared( self.origin, player.origin );
-			isObjDef = isdefined( obj );
-			
+			// teammates and the dead are about half the list, so they go before any other work
 			if ( ( level.teambased && self.team == player.team ) || player.sessionstate != "playing" || !isalive( player ) )
 			{
-				if ( isObjDef )
+				if ( self.bot.targets.size )
 				{
-					self.bot.targets[ key ] = undefined;
+					key = player getentitynumber() + "";
+					
+					if ( isdefined( self.bot.targets[ key ] ) )
+					{
+						self.bot.targets[ key ] = undefined;
+					}
 				}
 				
 				continue;
 			}
 			
-			canTargetPlayer = ( ( getConeDot( player.origin, self.origin, myAngles ) >= myFov ||
+			key = player getentitynumber() + "";
+			obj = self.bot.targets[ key ];
+			daDist = distancesquared( myOrigin, player.origin );
+			isObjDef = isdefined( obj );
+			
+			// getConeDot() with the forward vector worked out once; SmokeTrace() passes when no smoke is out
+			canTargetPlayer = ( ( vectordot( vectornormalize( player.origin - myOrigin ), myForward ) >= myFov ||
 				( isObjDef && obj.trace_time ) )
-				&& ( SmokeTrace( myEye, player.origin, level.smokeradius ) ||
+				&& ( !level.bots_smokelist.count || SmokeTrace( myEye, player.origin, level.smokeradius ) ||
 					daDist < level.bots_maxknifedistance * 4 )
 				&& ( player checkTraceForBone( myEye, "j_head" ) ||
 					player checkTraceForBone( myEye, "j_ankle_le" ) ||
