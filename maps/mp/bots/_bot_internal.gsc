@@ -1067,8 +1067,8 @@ updateAimOffset( obj )
 		if ( diffAimAmount > 0 )
 		{
 			obj.aim_offset_base = ( randomfloatrange( 0 - diffAimAmount, diffAimAmount ),
-						randomfloatrange( 0 - diffAimAmount, diffAimAmount ),
-						randomfloatrange( 0 - diffAimAmount, diffAimAmount ) );
+				randomfloatrange( 0 - diffAimAmount, diffAimAmount ),
+				randomfloatrange( 0 - diffAimAmount, diffAimAmount ) );
 		}
 		else
 		{
@@ -1094,7 +1094,7 @@ updateAimOffset( obj )
 /*
 	Updates the target object to be traced Has LOS
 */
-targetObjUpdateTraced( obj, daDist, ent, theTime, isScriptObj, deltaTime )
+targetObjUpdateTraced( obj, daDist, lastSeenPos, theTime, isScriptObj, deltaTime )
 {
 	distClose = self.bot_pers.skill.dist_start;
 	distClose *= self.bot.cur_weap_dist_multi;
@@ -1121,7 +1121,7 @@ targetObjUpdateTraced( obj, daDist, ent, theTime, isScriptObj, deltaTime )
 	obj.no_trace_time = 0;
 	obj.trace_time += int( deltaTime * timeMulti );
 	obj.dist = daDist;
-	obj.last_seen_pos = ent.origin;
+	obj.last_seen_pos = lastSeenPos;
 	obj.trace_time_time = theTime;
 	
 	self updateAimOffset( obj );
@@ -1138,80 +1138,58 @@ targetObjUpdateNoTrace( obj, deltaTime )
 }
 
 /*
-	Returns true if myEye can see the head or either ankle of self, checked in that order.
-	Every bot scans every enemy, so each player's bone positions are looked up once and kept until
-	the frame ends or the player's origin or angles change, the only inputs gettagorigin reads that
-	can change within a frame.
+	Returns true if myEye can see the bone of self
 */
-canSeeBones( myEye, theTime )
+checkTraceForBone( myEye, boneLoc )
 {
-	myOrigin = self.origin;
-	myAngles = self.angles;
-	
-	if ( !isdefined( self.bot_tag_time ) || self.bot_tag_time != theTime || self.bot_tag_origin != myOrigin || self.bot_tag_angles != myAngles )
+	if ( isdefined( boneLoc ) && sighttracepassed( myEye, boneLoc, false, undefined ) )
 	{
-		self.bot_tag_time = theTime;
-		self.bot_tag_origin = myOrigin;
-		self.bot_tag_angles = myAngles;
-		self.bot_tag_head = self gettagorigin( "j_head" );
-		self.bot_tag_ankles = false;
+		trace = bullettrace( myEye, boneLoc, false, undefined );
+		
+		return trace[ "fraction" ] >= 1.0 || trace[ "surfacetype" ] == "glass";
 	}
 	
-	if ( checkTraceForBoneLoc( myEye, self.bot_tag_head ) )
+	return false;
+}
+
+/*
+	cache the bone locs
+*/
+canSeePlayerBones( myEye, theTime, is_engine_visible )
+{
+	if ( !isdefined( self.bot_tag_time ) || self.bot_tag_time != theTime )
+	{
+		self.bot_tag_time = theTime;
+		self.bot_tag_head = self gettagorigin( "j_head" );
+		
+		if ( level.bots_target_more_than_head )
+		{
+			self.bot_tag_ankle_le = self gettagorigin( "j_ankle_le" );
+			self.bot_tag_ankle_ri = self gettagorigin( "j_ankle_ri" );
+		}
+	}
+	
+	if ( checkTraceForBone( myEye, self.bot_tag_head ) )
 	{
 		return true;
 	}
 	
-	if ( !self.bot_tag_ankles )
-	{
-		self.bot_tag_ankles = true;
-		self.bot_tag_ankle_le = self gettagorigin( "j_ankle_le" );
-		self.bot_tag_ankle_ri = self gettagorigin( "j_ankle_ri" );
-	}
-	
-	return ( checkTraceForBoneLoc( myEye, self.bot_tag_ankle_le ) || checkTraceForBoneLoc( myEye, self.bot_tag_ankle_ri ) );
-}
-
-/*
-	Returns true if myEye can see boneLoc
-*/
-checkTraceForBoneLoc( myEye, boneLoc )
-{
-	if ( !isdefined( boneLoc ) )
+	if ( !level.bots_target_more_than_head )
 	{
 		return false;
 	}
 	
-	if ( !sighttracepassed( myEye, boneLoc, false, undefined ) )
+	if ( checkTraceForBone( myEye, self.bot_tag_ankle_le ) )
 	{
-		return false;
+		return true;
 	}
 	
-	trace = bullettrace( myEye, boneLoc, false, undefined );
-	
-	return ( trace[ "fraction" ] >= 1.0 || trace[ "surfacetype" ] == "glass" );
-}
-
-/*
-	Returns true if myEye can see the bone of self
-*/
-checkTraceForBone( myEye, bone )
-{
-	boneLoc = self gettagorigin( bone );
-	
-	if ( !isdefined( boneLoc ) )
+	if ( checkTraceForBone( myEye, self.bot_tag_ankle_ri ) )
 	{
-		return false;
+		return true;
 	}
 	
-	if ( !sighttracepassed( myEye, boneLoc, false, undefined ) )
-	{
-		return false;
-	}
-	
-	trace = bullettrace( myEye, boneLoc, false, undefined );
-	
-	return ( trace[ "fraction" ] >= 1.0 || trace[ "surfacetype" ] == "glass" );
+	return false;
 }
 
 /*
@@ -1219,26 +1197,24 @@ checkTraceForBone( myEye, bone )
 */
 target_loop( obj_info )
 {
+	bestTargets = [];
+	bestTime = 2147483647;
+	
 	myEye = self getEyePos();
+	myForward = anglestoforward( self getplayerangles() ); // the same for every player this scan
+	hasTarget = isdefined( self.bot.target );
+	
 	theTime = gettime();
 	deltaTime = theTime - obj_info.last_run_time;
 	obj_info.last_run_time = theTime;
-	myAngles = self getplayerangles();
-	myFov = self.bot_pers.skill.fov;
-	bestTargets = [];
-	bestTime = 2147483647;
-	rememberTime = self.bot_pers.skill.remember_time;
-	initReactTime = self.bot_pers.skill.init_react_time;
-	hasTarget = isdefined( self.bot.target );
-	adsAmount = self playerads();
-	adsFovFact = self.bot_pers.skill.ads_fov_multi;
-	myOrigin = self.origin;
-	myForward = anglestoforward( myAngles ); // the same for every player this scan
 	
 	// reduce fov if ads'ing
+	myFov = self.bot_pers.skill.fov;
+	adsAmount = self playerads();
+	
 	if ( adsAmount > 0 )
 	{
-		myFov *= 1 - adsFovFact * adsAmount;
+		myFov *= 1 - self.bot_pers.skill.ads_fov_multi * adsAmount;
 	}
 	
 	if ( hasTarget && !isdefined( self.bot.target.entity ) )
@@ -1262,10 +1238,10 @@ target_loop( obj_info )
 			
 			ent = self.bot.script_target;
 			key = ent getentitynumber() + "";
-			daDist = distancesquared( self.origin, ent.origin );
+			entOrigin = ent.origin;
+			daDist = distancesquared( self.origin, entOrigin );
 			obj = self.bot.targets[ key ];
 			isObjDef = isdefined( obj );
-			entOrigin = ent.origin;
 			
 			if ( isdefined( self.bot.script_target_offset ) )
 			{
@@ -1282,7 +1258,7 @@ target_loop( obj_info )
 					self.bot.targets[ key ] = obj;
 				}
 				
-				self targetObjUpdateTraced( obj, daDist, ent, theTime, true, deltaTime );
+				self targetObjUpdateTraced( obj, daDist, entOrigin, theTime, true, deltaTime );
 			}
 			else
 			{
@@ -1293,7 +1269,7 @@ target_loop( obj_info )
 				
 				self targetObjUpdateNoTrace( obj, deltaTime );
 				
-				if ( obj.no_trace_time > rememberTime )
+				if ( obj.no_trace_time > self.bot_pers.skill.remember_time )
 				{
 					self.bot.targets[ key ] = undefined;
 					continue;
@@ -1304,7 +1280,7 @@ target_loop( obj_info )
 		{
 			player = level.players[ i ];
 			
-			if ( !isdefined( player.bot_model_fix ) || player == self ) // IsPlayerModelOK(), without the call
+			if ( player == self || !player IsPlayerModelOK() )
 			{
 				continue;
 			}
@@ -1327,16 +1303,24 @@ target_loop( obj_info )
 			
 			key = player getentitynumber() + "";
 			obj = self.bot.targets[ key ];
-			daDist = distancesquared( myOrigin, player.origin );
+			daDist = distancesquared( self.origin, player.origin );
 			isObjDef = isdefined( obj );
 			
-			// getConeDot() with the forward vector worked out once; SmokeTrace() passes when no smoke is out
-			canTargetPlayer = ( ( vectordot( vectornormalize( player.origin - myOrigin ), myForward ) >= myFov ||
-				( isObjDef && obj.trace_time ) )
-				&& ( !level.bots_smokelist.count || SmokeTrace( myEye, player.origin, level.smokeradius ) ||
+			is_visible_engine = self BotBuiltinBotIsClientVisible( player );
+			canTargetPlayer = false;
+			
+			// cull out expensive calls with the visibility cache from the engine
+			if ( !isdefined( is_visible_engine ) || is_visible_engine )
+			{
+				canTargetPlayer = ( ( ( isObjDef && obj.trace_time ) ||
+					getConeDotForward( player.origin, self.origin, myForward ) >= myFov )
+					
+					&& ( SmokeTrace( myEye, player.origin, level.smokeradius ) ||
 					daDist < level.bots_maxknifedistance * 4 )
-				&& player canSeeBones( myEye, theTime ) );
-						
+					
+					&& player canSeePlayerBones( myEye, theTime, is_visible_engine ) );
+			}
+			
 			if ( isdefined( self.bot.target_this_frame ) && self.bot.target_this_frame == player )
 			{
 				self.bot.target_this_frame = undefined;
@@ -1353,7 +1337,7 @@ target_loop( obj_info )
 					self.bot.targets[ key ] = obj;
 				}
 				
-				self targetObjUpdateTraced( obj, daDist, player, theTime, false, deltaTime );
+				self targetObjUpdateTraced( obj, daDist, player.origin, theTime, false, deltaTime );
 			}
 			else
 			{
@@ -1364,7 +1348,7 @@ target_loop( obj_info )
 				
 				self targetObjUpdateNoTrace( obj, deltaTime );
 				
-				if ( obj.no_trace_time > rememberTime )
+				if ( obj.no_trace_time > self.bot_pers.skill.remember_time )
 				{
 					self.bot.targets[ key ] = undefined;
 					continue;
@@ -1377,7 +1361,7 @@ target_loop( obj_info )
 			continue;
 		}
 		
-		if ( theTime - obj.time < initReactTime )
+		if ( theTime - obj.time < self.bot_pers.skill.init_react_time )
 		{
 			continue;
 		}
@@ -1464,7 +1448,7 @@ target()
 			n = spawnstruct();
 			n.player = self;
 			n.next = undefined;
-
+			
 			if ( isdefined( level.bots_target_burst_queue.tail ) )
 			{
 				level.bots_target_burst_queue.tail.next = n;
@@ -1476,11 +1460,12 @@ target()
 				level.bots_target_burst_queue.tail = n;
 			}
 			
+			n = undefined;
 			self waittill( "target_burst_limit" );
 		}
-
+		
 		level.bots_target_burst_count++;
-
+		
 		self target_loop( obj );
 	}
 }

@@ -134,6 +134,19 @@ BotBuiltinIsBot()
 }
 
 /*
+	Test if is a bot
+*/
+BotBuiltinBotIsClientVisible( tar )
+{
+	if ( isdefined( level.bot_builtins ) && isdefined( level.bot_builtins[ "botisclientvisible" ] ) )
+	{
+		return self [[ level.bot_builtins[ "botisclientvisible" ] ]]( tar );
+	}
+	
+	return undefined;
+}
+
+/*
 	Opens the file
 */
 BotBuiltinFileOpen( file, mode )
@@ -1263,6 +1276,14 @@ getConeDot( to, from, dir )
 	dirToTarget = vectornormalize( to - from );
 	forward = anglestoforward( dir );
 	return vectordot( dirToTarget, forward );
+}
+
+/*
+	Cached forward
+*/
+getConeDotForward( to, from, forward )
+{
+	return vectordot( vectornormalize( to - from ), forward );
 }
 
 /*
@@ -2689,7 +2710,7 @@ RemoveWaypointUsage( wp, team )
 	{
 		return;
 	}
-
+	
 	wpstr = wp + "";
 	
 	if ( !isdefined( level.waypointusage[ team ][ wpstr ] ) )
@@ -2839,7 +2860,7 @@ AStarSearch( start, goal, team, greedy_path )
 			while ( isdefined( bestNode ) )
 			{
 				bestNodeStr = bestNode.index + "";
-
+				
 				if ( isdefined( team ) && isdefined( level.waypointusage ) )
 				{
 					if ( !isdefined( level.waypointusage[ team ][ bestNodeStr ] ) )
